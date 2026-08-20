@@ -1,3 +1,5 @@
+export type WidgetId = "grid" | "form" | "picker" | "kanban" | "date-range"
+
 export type GridColumn = {
   id: string
   label: string
@@ -14,16 +16,70 @@ export type GridPayload = {
   scriptName?: string
 }
 
-export type SelectMessage = {
-  action: "select"
-  row: GridRow
+export type FormFieldType = "text" | "textarea" | "select" | "number" | "date"
+
+export type FormField = {
+  id: string
+  label: string
+  type: FormFieldType
+  options?: string[]
 }
 
-export type FMGridAPI = {
-  setData: (json: string | GridPayload) => void
-  getSelection: () => GridRow | null
+export type FormRecord = {
+  id: string
+  [key: string]: unknown
+}
+
+export type FormPayload = {
+  fields: FormField[]
+  record: FormRecord
+  scriptName?: string
+}
+
+export type PickerPayload = {
+  columns: GridColumn[]
+  rows: GridRow[]
+  multiple: boolean
+  scriptName?: string
+}
+
+export type KanbanColumn = {
+  id: string
+  label: string
+}
+
+export type KanbanCard = {
+  id: string
+  title: string
+  column: string
+  subtitle?: string
+}
+
+export type KanbanPayload = {
+  columns: KanbanColumn[]
+  cards: KanbanCard[]
+  scriptName?: string
+}
+
+export type DateRangePayload = {
+  start: string
+  end: string
+  scriptName?: string
+}
+
+export type WidgetPayload =
+  | GridPayload
+  | FormPayload
+  | PickerPayload
+  | KanbanPayload
+  | DateRangePayload
+
+export type FMWidgetAPI = {
+  widget: WidgetId
+  setData: (json: string | WidgetPayload) => void
+  getSelection: () => unknown
   clear: () => void
-  configure: (options: { scriptName?: string }) => void
+  configure: (options: { scriptName?: string; widget?: string }) => void
 }
 
 export type FileMakerHost = {
@@ -38,9 +94,13 @@ export type FileMakerHost = {
 declare global {
   interface Window {
     FileMaker?: FileMakerHost
-    FMGrid: FMGridAPI
-    FMGrid_setData: FMGridAPI["setData"]
-    FMGrid_getSelection: FMGridAPI["getSelection"]
-    FMGrid_clear: FMGridAPI["clear"]
+    FMWidget: FMWidgetAPI
+    FMWidget_setData: FMWidgetAPI["setData"]
+    FMWidget_getSelection: FMWidgetAPI["getSelection"]
+    FMWidget_clear: FMWidgetAPI["clear"]
+    FMGrid: FMWidgetAPI
+    FMGrid_setData: FMWidgetAPI["setData"]
+    FMGrid_getSelection: FMWidgetAPI["getSelection"]
+    FMGrid_clear: FMWidgetAPI["clear"]
   }
 }

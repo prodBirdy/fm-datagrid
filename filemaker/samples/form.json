@@ -1,0 +1,23 @@
+{
+  "widget": "form",
+  "fields": [
+    { "id": "name", "label": "Name", "type": "text" },
+    {
+      "id": "status",
+      "label": "Status",
+      "type": "select",
+      "options": ["Open", "Pending", "Closed"]
+    },
+    { "id": "city", "label": "City", "type": "text" },
+    { "id": "owner", "label": "Owner", "type": "text" },
+    { "id": "notes", "label": "Notes", "type": "textarea" }
+  ],
+  "record": {
+    "id": "1",
+    "name": "Acme",
+    "status": "Open",
+    "city": "Berlin",
+    "owner": "Ada",
+    "notes": "Follow up on the Q3 order."
+  }
+}

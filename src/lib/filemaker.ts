@@ -1,47 +1,51 @@
-import { demoPayload } from "@/lib/demo-data"
-import { parseGridPayload } from "@/lib/parse-data"
-import type { FMGridAPI, GridPayload, GridRow } from "@/lib/types"
+import { demoFor } from "@/lib/demo-data"
+import { emptyPayload, parseWidgetPayload } from "@/lib/parse-data"
+import type { FMWidgetAPI, WidgetId, WidgetPayload } from "@/lib/types"
+import { DEFAULT_SCRIPTS, parseWidgetId, widgetFromQuery } from "@/lib/widgets"
 
-export const DEFAULT_SCRIPT_NAME = "FMGrid_OnSelect"
 export const FILEMAKER_READY_MS = 400
 
-export type GridState = {
-  payload: GridPayload
-  selection: GridRow | null
+export type WidgetState = {
+  widget: WidgetId
+  data: WidgetPayload
+  selection: unknown
   error: string | null
   waitingForFileMaker: boolean
   scriptName: string
+  demoChrome: boolean
 }
 
 type Listener = () => void
 
 const listeners = new Set<Listener>()
 
-function emptyPayload(): GridPayload {
-  return { columns: [], rows: [] }
-}
-
-function queryParam(name: string): string | null {
+export function queryParam(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name)
 }
 
-function initialScriptName(): string {
-  return queryParam("script")?.trim() || DEFAULT_SCRIPT_NAME
+function scriptOverride(): string | null {
+  return queryParam("script")?.trim() || null
 }
 
-let state: GridState = {
-  payload: emptyPayload(),
+function scriptFor(widget: WidgetId): string {
+  return scriptOverride() || DEFAULT_SCRIPTS[widget]
+}
+
+let state: WidgetState = {
+  widget: widgetFromQuery(),
+  data: emptyPayload(widgetFromQuery()),
   selection: null,
   error: null,
   waitingForFileMaker: false,
-  scriptName: initialScriptName(),
+  scriptName: scriptFor(widgetFromQuery()),
+  demoChrome: false,
 }
 
 function emit(): void {
   for (const listener of listeners) listener()
 }
 
-export function getState(): GridState {
+export function getState(): WidgetState {
   return state
 }
 
@@ -83,33 +87,57 @@ export function performFileMakerScript(
   return false
 }
 
-export function setData(json: string | GridPayload): void {
+export function notifyHost(action: string, extra: Record<string, unknown>): boolean {
+  return performFileMakerScript(
+    state.scriptName,
+    JSON.stringify({ action, widget: state.widget, ...extra }),
+  )
+}
+
+function setWidgetUrl(widget: WidgetId): void {
+  const url = new URL(window.location.href)
+  url.searchParams.set("widget", widget)
+  window.history.replaceState(null, "", url)
+}
+
+export function setData(json: string | WidgetPayload): void {
   try {
-    const payload = parseGridPayload(json)
+    const parsed = parseWidgetPayload(json, state.widget)
     state = {
       ...state,
-      payload,
+      widget: parsed.widget,
+      data: parsed.data,
       selection: null,
       error: null,
       waitingForFileMaker: false,
-      scriptName: payload.scriptName ?? state.scriptName,
+      scriptName: parsed.scriptName ?? scriptFor(parsed.widget),
     }
     emit()
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Invalid grid JSON."
+    const message = error instanceof Error ? error.message : "Invalid widget JSON."
     state = { ...state, error: message, waitingForFileMaker: false }
     emit()
   }
 }
 
-export function getSelection(): GridRow | null {
+export function getSelection(): unknown {
   return state.selection
+}
+
+export function setSelection(selection: unknown): void {
+  state = { ...state, selection }
+  emit()
+}
+
+export function patchData(data: WidgetPayload): void {
+  state = { ...state, data }
+  emit()
 }
 
 export function clear(): void {
   state = {
     ...state,
-    payload: emptyPayload(),
+    data: emptyPayload(state.widget),
     selection: null,
     error: null,
     waitingForFileMaker: false,
@@ -117,20 +145,36 @@ export function clear(): void {
   emit()
 }
 
-export function configure(options: { scriptName?: string }): void {
+export function configure(options: { scriptName?: string; widget?: string }): void {
+  const nextWidget = parseWidgetId(options.widget)
+  if (nextWidget && nextWidget !== state.widget) {
+    setWidgetUrl(nextWidget)
+    state = {
+      ...state,
+      widget: nextWidget,
+      data: emptyPayload(nextWidget),
+      selection: null,
+      error: null,
+      scriptName: options.scriptName?.trim() || scriptFor(nextWidget),
+    }
+    emit()
+    return
+  }
   if (options.scriptName?.trim()) {
     state = { ...state, scriptName: options.scriptName.trim() }
     emit()
   }
 }
 
-export function selectRow(row: GridRow): void {
-  state = { ...state, selection: row }
-  emit()
-  performFileMakerScript(
-    state.scriptName,
-    JSON.stringify({ action: "select", row } satisfies { action: "select"; row: GridRow }),
-  )
+export function showDemo(widget: WidgetId = state.widget): void {
+  setWidgetUrl(widget)
+  state = {
+    ...state,
+    widget,
+    scriptName: scriptFor(widget),
+    demoChrome: !hasFileMaker() || queryParam("demo") === "1",
+  }
+  setData(demoFor(widget))
 }
 
 export function applyTheme(): void {
@@ -149,23 +193,24 @@ function shouldForceEmpty(): boolean {
   return queryParam("empty") === "1"
 }
 
-export function bootDemoOrFileMaker(): void {
+export function scheduleHostDetection(): void {
+  const widget = widgetFromQuery()
+  const demoChrome = shouldForceDemo() || !hasFileMaker()
+  state = { ...state, widget, scriptName: scriptFor(widget), demoChrome }
+
   if (shouldForceEmpty()) {
-    state = { ...state, waitingForFileMaker: true }
+    state = { ...state, waitingForFileMaker: true, demoChrome: false }
     emit()
     return
   }
-  if (shouldForceDemo() || !hasFileMaker()) {
-    setData(demoPayload)
-    return
-  }
-  state = { ...state, waitingForFileMaker: true }
-  emit()
-}
 
-export function scheduleHostDetection(): void {
-  if (shouldForceDemo() || shouldForceEmpty() || hasFileMaker()) {
-    bootDemoOrFileMaker()
+  if (shouldForceDemo() || hasFileMaker()) {
+    if (hasFileMaker() && !shouldForceDemo()) {
+      state = { ...state, waitingForFileMaker: true, demoChrome: false }
+      emit()
+      return
+    }
+    showDemo(widget)
     return
   }
 
@@ -173,24 +218,31 @@ export function scheduleHostDetection(): void {
   emit()
 
   window.setTimeout(() => {
-    if (state.payload.rows.length > 0 || state.error) return
+    if (state.error) return
     if (hasFileMaker() && !shouldForceDemo()) {
-      state = { ...state, waitingForFileMaker: true }
+      state = { ...state, waitingForFileMaker: true, demoChrome: false }
       emit()
       return
     }
-    setData(demoPayload)
+    showDemo(widget)
   }, FILEMAKER_READY_MS)
 }
 
-export function installFMGrid(): FMGridAPI {
-  const api: FMGridAPI = {
+export function installFMWidget(): FMWidgetAPI {
+  const api: FMWidgetAPI = {
+    get widget() {
+      return state.widget
+    },
     setData,
     getSelection,
     clear,
     configure,
   }
 
+  window.FMWidget = api
+  window.FMWidget_setData = (json) => api.setData(json)
+  window.FMWidget_getSelection = () => api.getSelection()
+  window.FMWidget_clear = () => api.clear()
   window.FMGrid = api
   window.FMGrid_setData = (json) => api.setData(json)
   window.FMGrid_getSelection = () => api.getSelection()

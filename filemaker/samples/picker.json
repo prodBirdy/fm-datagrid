@@ -1,0 +1,14 @@
+{
+  "widget": "picker",
+  "multiple": false,
+  "columns": [
+    { "id": "name", "label": "Name" },
+    { "id": "city", "label": "City" },
+    { "id": "status", "label": "Status" }
+  ],
+  "rows": [
+    { "id": "1", "name": "Acme", "city": "Berlin", "status": "Open" },
+    { "id": "2", "name": "Northwind", "city": "Hamburg", "status": "Open" },
+    { "id": "3", "name": "Contoso", "city": "Munich", "status": "Pending" }
+  ]
+}

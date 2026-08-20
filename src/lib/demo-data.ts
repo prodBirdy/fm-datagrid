@@ -1,6 +1,14 @@
-import type { GridPayload } from "@/lib/types"
+import type {
+  DateRangePayload,
+  FormPayload,
+  GridPayload,
+  KanbanPayload,
+  PickerPayload,
+  WidgetId,
+  WidgetPayload,
+} from "@/lib/types"
 
-export const demoPayload: GridPayload = {
+export const demoGrid: GridPayload = {
   columns: [
     { id: "name", label: "Name" },
     { id: "status", label: "Status" },
@@ -21,4 +29,66 @@ export const demoPayload: GridPayload = {
     { id: "11", name: "Stark", status: "Open", city: "Hannover", owner: "Tony" },
     { id: "12", name: "Oscorp", status: "Closed", city: "Nuremberg", owner: "Norman" },
   ],
+}
+
+export const demoForm: FormPayload = {
+  fields: [
+    { id: "name", label: "Name", type: "text" },
+    {
+      id: "status",
+      label: "Status",
+      type: "select",
+      options: ["Open", "Pending", "Closed"],
+    },
+    { id: "city", label: "City", type: "text" },
+    { id: "owner", label: "Owner", type: "text" },
+    { id: "notes", label: "Notes", type: "textarea" },
+  ],
+  record: {
+    id: "1",
+    name: "Acme",
+    status: "Open",
+    city: "Berlin",
+    owner: "Ada",
+    notes: "Follow up on the Q3 order.",
+  },
+}
+
+export const demoPicker: PickerPayload = {
+  columns: [
+    { id: "name", label: "Name" },
+    { id: "city", label: "City" },
+    { id: "status", label: "Status" },
+  ],
+  rows: demoGrid.rows,
+  multiple: false,
+}
+
+export const demoKanban: KanbanPayload = {
+  columns: [
+    { id: "todo", label: "To do" },
+    { id: "doing", label: "Doing" },
+    { id: "done", label: "Done" },
+  ],
+  cards: [
+    { id: "1", title: "Call Acme", column: "todo", subtitle: "Ada" },
+    { id: "2", title: "Send quote", column: "todo", subtitle: "Linus" },
+    { id: "3", title: "Onboard Contoso", column: "doing", subtitle: "Grace" },
+    { id: "4", title: "Invoice Initech", column: "doing", subtitle: "Alan" },
+    { id: "5", title: "Close Umbrella", column: "done", subtitle: "Barbara" },
+    { id: "6", title: "Archive Hooli", column: "done", subtitle: "Ken" },
+  ],
+}
+
+export const demoDateRange: DateRangePayload = {
+  start: "2026-08-01",
+  end: "2026-08-31",
+}
+
+export function demoFor(widget: WidgetId): WidgetPayload {
+  if (widget === "form") return demoForm
+  if (widget === "picker") return demoPicker
+  if (widget === "kanban") return demoKanban
+  if (widget === "date-range") return demoDateRange
+  return demoGrid
 }

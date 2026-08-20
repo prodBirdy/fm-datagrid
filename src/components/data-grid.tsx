@@ -25,7 +25,8 @@ import type { GridColumn, GridRow } from "@/lib/types"
 type DataGridProps = {
   columns: GridColumn[]
   rows: GridRow[]
-  selectedId: string | null
+  selectedId?: string | null
+  selectedIds?: string[]
   globalFilter: string
   onSelect: (row: GridRow) => void
 }
@@ -39,7 +40,8 @@ function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
 export function DataGrid({
   columns,
   rows,
-  selectedId,
+  selectedId = null,
+  selectedIds,
   globalFilter,
   onSelect,
 }: DataGridProps) {
@@ -95,7 +97,7 @@ export function DataGrid({
       <TableBody>
         {table.getRowModel().rows.length ? (
           table.getRowModel().rows.map((row) => {
-            const selected = row.id === selectedId
+            const selected = selectedIds?.includes(row.id) ?? row.id === selectedId
             return (
               <TableRow
                 key={row.id}

@@ -1,4 +1,5 @@
 {
+  "widget": "grid",
   "columns": [
     { "id": "name", "label": "Name" },
     { "id": "status", "label": "Status" },
