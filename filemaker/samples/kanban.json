@@ -1,0 +1,20 @@
+{
+  "widget": "kanban",
+  "columns": [
+    { "id": "todo", "label": "To do" },
+    { "id": "doing", "label": "Doing" },
+    { "id": "done", "label": "Done" }
+  ],
+  "fields": [
+    { "id": "title", "label": "Title", "field": "Tasks::Title" },
+    { "id": "column", "label": "Status", "field": "Tasks::Status" },
+    { "id": "subtitle", "label": "Owner", "field": "Tasks::Owner" }
+  ],
+  "cards": [
+    { "id": "1", "title": "Call Acme", "column": "todo", "subtitle": "Ada" },
+    { "id": "2", "title": "Send quote", "column": "todo", "subtitle": "Linus" },
+    { "id": "3", "title": "Onboard Contoso", "column": "doing", "subtitle": "Grace" },
+    { "id": "4", "title": "Invoice Initech", "column": "doing", "subtitle": "Alan" },
+    { "id": "5", "title": "Close Umbrella", "column": "done", "subtitle": "Barbara" }
+  ]
+}

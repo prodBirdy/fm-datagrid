@@ -1,0 +1,8 @@
+{
+  "widget": "grid",
+  "fields": [
+    { "id": "name", "label": "Name", "field": "Customers::CompanyName" },
+    { "id": "status", "label": "Status", "field": "Customers::Status" },
+    { "id": "city", "label": "City", "field": "Customers::City" }
+  ]
+}
