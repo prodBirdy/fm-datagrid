@@ -5,6 +5,11 @@
     { "id": "doing", "label": "Doing" },
     { "id": "done", "label": "Done" }
   ],
+  "fields": [
+    { "id": "title", "label": "Title", "field": "Tasks::Title" },
+    { "id": "column", "label": "Status", "field": "Tasks::Status" },
+    { "id": "subtitle", "label": "Owner", "field": "Tasks::Owner" }
+  ],
   "cards": [
     { "id": "1", "title": "Call Acme", "column": "todo", "subtitle": "Ada" },
     { "id": "2", "title": "Send quote", "column": "todo", "subtitle": "Linus" },

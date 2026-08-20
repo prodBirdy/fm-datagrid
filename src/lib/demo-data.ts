@@ -10,10 +10,10 @@ import type {
 
 export const demoGrid: GridPayload = {
   columns: [
-    { id: "name", label: "Name" },
-    { id: "status", label: "Status" },
-    { id: "city", label: "City" },
-    { id: "owner", label: "Owner" },
+    { id: "name", label: "Name", field: "Customers::CompanyName" },
+    { id: "status", label: "Status", field: "Customers::Status" },
+    { id: "city", label: "City", field: "Customers::City" },
+    { id: "owner", label: "Owner", field: "Customers::Owner" },
   ],
   rows: [
     { id: "1", name: "Acme", status: "Open", city: "Berlin", owner: "Ada" },

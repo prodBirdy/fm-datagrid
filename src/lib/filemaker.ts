@@ -1,7 +1,7 @@
 import { demoFor } from "@/lib/demo-data"
 import { emptyPayload, parseWidgetPayload } from "@/lib/parse-data"
 import type { FMWidgetAPI, WidgetId, WidgetPayload } from "@/lib/types"
-import { DEFAULT_SCRIPTS, parseWidgetId, widgetFromQuery } from "@/lib/widgets"
+import { DEFAULT_SCRIPT_NAME, parseWidgetId, widgetFromQuery } from "@/lib/widgets"
 
 export const FILEMAKER_READY_MS = 400
 
@@ -27,8 +27,8 @@ function scriptOverride(): string | null {
   return queryParam("script")?.trim() || null
 }
 
-function scriptFor(widget: WidgetId): string {
-  return scriptOverride() || DEFAULT_SCRIPTS[widget]
+function scriptFor(): string {
+  return scriptOverride() || DEFAULT_SCRIPT_NAME
 }
 
 let state: WidgetState = {
@@ -37,7 +37,7 @@ let state: WidgetState = {
   selection: null,
   error: null,
   waitingForFileMaker: false,
-  scriptName: scriptFor(widgetFromQuery()),
+  scriptName: scriptFor(),
   demoChrome: false,
 }
 
@@ -110,7 +110,7 @@ export function setData(json: string | WidgetPayload): void {
       selection: null,
       error: null,
       waitingForFileMaker: false,
-      scriptName: parsed.scriptName ?? scriptFor(parsed.widget),
+      scriptName: parsed.scriptName ?? scriptFor(),
     }
     emit()
   } catch (error) {
@@ -155,7 +155,7 @@ export function configure(options: { scriptName?: string; widget?: string }): vo
       data: emptyPayload(nextWidget),
       selection: null,
       error: null,
-      scriptName: options.scriptName?.trim() || scriptFor(nextWidget),
+      scriptName: options.scriptName?.trim() || scriptFor(),
     }
     emit()
     return
@@ -171,7 +171,7 @@ export function showDemo(widget: WidgetId = state.widget): void {
   state = {
     ...state,
     widget,
-    scriptName: scriptFor(widget),
+    scriptName: scriptFor(),
     demoChrome: !hasFileMaker() || queryParam("demo") === "1",
   }
   setData(demoFor(widget))
@@ -196,7 +196,7 @@ function shouldForceEmpty(): boolean {
 export function scheduleHostDetection(): void {
   const widget = widgetFromQuery()
   const demoChrome = shouldForceDemo() || !hasFileMaker()
-  state = { ...state, widget, scriptName: scriptFor(widget), demoChrome }
+  state = { ...state, widget, scriptName: scriptFor(), demoChrome }
 
   if (shouldForceEmpty()) {
     state = { ...state, waitingForFileMaker: true, demoChrome: false }

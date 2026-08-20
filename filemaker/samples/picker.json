@@ -1,10 +1,10 @@
 {
   "widget": "picker",
   "multiple": false,
-  "columns": [
-    { "id": "name", "label": "Name" },
-    { "id": "city", "label": "City" },
-    { "id": "status", "label": "Status" }
+  "fields": [
+    { "id": "name", "label": "Name", "field": "Customers::CompanyName" },
+    { "id": "city", "label": "City", "field": "Customers::City" },
+    { "id": "status", "label": "Status", "field": "Customers::Status" }
   ],
   "rows": [
     { "id": "1", "name": "Acme", "city": "Berlin", "status": "Open" },

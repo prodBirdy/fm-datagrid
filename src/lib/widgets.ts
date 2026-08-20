@@ -2,13 +2,7 @@ import type { WidgetId } from "@/lib/types"
 
 export const WIDGET_IDS = ["grid", "form", "picker", "kanban", "date-range"] as const
 
-export const DEFAULT_SCRIPTS: Record<WidgetId, string> = {
-  grid: "FMGrid_OnSelect",
-  form: "FMForm_OnSubmit",
-  picker: "FMPicker_OnSelect",
-  kanban: "FMKanban_OnMove",
-  "date-range": "FMDateRange_OnApply",
-}
+export const DEFAULT_SCRIPT_NAME = "FMWidget_OnEvent"
 
 export const WIDGET_LABELS: Record<WidgetId, string> = {
   grid: "Grid",

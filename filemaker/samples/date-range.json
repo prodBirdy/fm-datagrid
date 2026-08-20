@@ -1,5 +1,9 @@
 {
   "widget": "date-range",
+  "fields": [
+    { "id": "start", "label": "From", "field": "Globals::DateStart" },
+    { "id": "end", "label": "To", "field": "Globals::DateEnd" }
+  ],
   "start": "2026-08-01",
   "end": "2026-08-31"
 }

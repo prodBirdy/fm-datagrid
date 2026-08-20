@@ -1,371 +1,263 @@
-# Drop a widget into your FileMaker file
+# Drop the package into your FileMaker file
 
-You already have a FileMaker file. Add a web viewer and one or two scripts to a layout you already use. Do not create a new solution and do not import a whole file.
+You already have a FileMaker file and you are already on a layout. That layout’s table occurrence is the context. Add **one** web viewer and **one** load script. Do not create a new solution, do not import a file, and do not write a different load script per widget.
 
 An unlocked add-on `.fmp12` is a later optional import. It is not this first run.
 
-All widgets share one built file: `dist/index.html`. Pick the widget with `?widget=`.
-
-| Widget | Web address suffix |
-| --- | --- |
-| Data grid | `index.html` or `?widget=grid` |
-| Form | `?widget=form` |
-| Record picker | `?widget=picker` |
-| Kanban | `?widget=kanban` |
-| Date range | `?widget=date-range` |
-
-`?theme=dark` or `?theme=light` overrides OS light/dark. `?empty=1` skips browser demo data. `?script=YourScript` overrides the callback script name.
-
 ---
 
-## Shared: Web Viewer
+## 1. Web Viewer
 
-Do this once per layout object (one viewer per widget instance).
+On the layout that already shows the records you care about:
 
-1. Insert a **Web Viewer**. Size it to the area the widget should fill.
+1. Insert a **Web Viewer**. Size it to fill the area the widget should occupy.
 2. Inspector → Position → **Name**: `FMWidget`
 3. Web Viewer setup:
    - **Allow interaction with web viewer content**: on
    - **Allow JavaScript to perform FileMaker scripts**: on  
      (required. If this is off, clicks do nothing in FileMaker.)
    - Hide the status / control bar if your version shows one
-4. Web address — hosted file (usual):
+4. Web address — the built package (one file, all widgets):
 
 ```
-https://your-host.example/fm-widgets/index.html?widget=grid
+https://your-host.example/fm-widgets/index.html
 ```
 
-Local file after you copy `dist/index.html` into Documents:
+or, after copying `dist/index.html` into Documents:
 
 ```
-Get ( DocumentsPath ) & "fm-widgets/index.html?widget=grid"
+Get ( DocumentsPath ) & "fm-widgets/index.html"
 ```
 
-(Change `widget=` for form / picker / kanban / date-range.)
+Do **not** put `?widget=` on the URL. The load script’s declaration chooses the widget.
 
-The production build is one HTML file. Vite uses `base: './'`. It works from a static host, a local file, or a web-viewer URL.
+Optional: `?theme=dark` / `?theme=light`. `?empty=1` if you want to skip browser demo data (FileMaker already waits for `setData`).
 
-WebDirect: same origin as the FileMaker page, or a `data:text/html,` document. Cross-origin hosted pages cannot call FileMaker scripts from WebDirect.
-
-**Perform JavaScript in Web Viewer** — Object Name `FMWidget`:
-
-| Function Name | Parameter | Effect |
-| --- | --- | --- |
-| `FMWidget.setData` | JSON text | Load widget data |
-| `FMWidget.getSelection` | — | JS-only (FileMaker ignores return values; use the callback script) |
-| `FMWidget.clear` | — | Empty the widget |
-
-If a dotted Function Name is rejected, use `FMWidget_setData` / `FMWidget_clear`.  
-`FMGrid.setData` / `FMGrid_setData` are aliases for the same functions.
-
-JS → FileMaker (feature-detect; no-op in the browser):
-
-```javascript
-FileMaker.PerformScript("FMGrid_OnSelect", parameter)
-FileMaker.PerformScriptWithOption("FMGrid_OnSelect", parameter, "0")
-```
-
-`option`: `0` Continue, `1` Halt, `2` Exit, `3` Resume, `4` Pause, `5` Suspend and Resume.
+Vite build uses `base: './'`. WebDirect: same origin, or a `data:text/html,` document.
 
 ---
 
-## Data grid
+## 2. Script: `FMWidget_Load`
 
-Sort headers, one text filter, click a row.
+Create **one** script. The only thing you edit per layout is the declaration (and the primary-key field). Then the same script fills rows, a record, cards, or dates from the **current found set / current record**.
 
-### 1. Web Viewer
+### Declaration
 
-`?widget=grid` (or omit `widget`). Object name `FMWidget`. Allow JavaScript to perform FileMaker scripts.
-
-### 2. Field map + Load (`FMGrid_Load`)
-
-| Column id | FileMaker field |
-| --- | --- |
-| `id` | `Customers::CustomerID` |
-| `name` | `Customers::CompanyName` |
-| `status` | `Customers::Status` |
-| `city` | `Customers::City` |
+`field` is a field on the **current layout context**. No extra relationships.
 
 ```
-Set Variable [ $field.id ; Value: "Customers::CustomerID" ]
-Set Variable [ $field.name ; Value: "Customers::CompanyName" ]
-Set Variable [ $field.status ; Value: "Customers::Status" ]
-Set Variable [ $field.city ; Value: "Customers::City" ]
+Set Variable [ $idField ; Value: Get ( LayoutTableName ) & "::CustomerID" ]
 
-Set Variable [ $json ; Value:
-JSONSetElement ( "{}" ;
-  [ "widget" ; "grid" ; JSONString ] ;
-  [ "columns[0].id" ; "name" ; JSONString ] ;
-  [ "columns[0].label" ; "Name" ; JSONString ] ;
-  [ "columns[1].id" ; "status" ; JSONString ] ;
-  [ "columns[1].label" ; "Status" ; JSONString ] ;
-  [ "columns[2].id" ; "city" ; JSONString ] ;
-  [ "columns[2].label" ; "City" ; JSONString ]
-) ]
+Set Variable [ $decl ; Value:
+"{
+  \"widget\": \"grid\",
+  \"fields\": [
+    { \"id\": \"name\", \"label\": \"Name\", \"field\": \"Customers::CompanyName\" },
+    { \"id\": \"status\", \"label\": \"Status\", \"field\": \"Customers::Status\" },
+    { \"id\": \"city\", \"label\": \"City\", \"field\": \"Customers::City\" }
+  ]
+}"
+]
+```
 
-Set Variable [ $i ; Value: 0 ]
-Go to Record/Request/Page [ First ]
-Loop
-  Set Variable [ $json ; Value:
-JSONSetElement ( $json ;
-  [ "rows[" & $i & "].id" ; GetField ( $field.id ) ; JSONString ] ;
-  [ "rows[" & $i & "].name" ; GetField ( $field.name ) ; JSONString ] ;
-  [ "rows[" & $i & "].status" ; GetField ( $field.status ) ; JSONString ] ;
-  [ "rows[" & $i & "].city" ; GetField ( $field.city ) ; JSONString ]
-) ]
-  Set Variable [ $i ; Value: $i + 1 ]
-  Go to Record/Request/Page [ Next ; Exit after last: On ]
-End Loop
+Same declaration, other widgets — change `"widget"` and the field list:
+
+| `widget` | Fields you list | What the script fills |
+| --- | --- | --- |
+| `grid` | columns to show | `rows[]` from the found set |
+| `form` | editable fields (`type` optional: `text` / `select` / `textarea` / `date` / `number`) | `record` from the **current** record |
+| `picker` | columns to show; add `"multiple": true` to pick several | `rows[]` from the found set |
+| `kanban` | `title`, `column` (status), optional `subtitle`; add board `columns` | `cards[]` from the found set |
+| `date-range` | `start` and `end` | those two values (no loop) |
+
+Kanban suffix — keep `column` / status values in sync with board columns:
+
+```
+{
+  "widget": "kanban",
+  "columns": [
+    { "id": "todo", "label": "To do" },
+    { "id": "doing", "label": "Doing" },
+    { "id": "done", "label": "Done" }
+  ],
+  "fields": [
+    { "id": "title", "label": "Title", "field": "Tasks::Title" },
+    { "id": "column", "label": "Status", "field": "Tasks::Status" },
+    { "id": "subtitle", "label": "Owner", "field": "Tasks::Owner" }
+  ]
+}
+```
+
+Date-range suffix:
+
+```
+{
+  "widget": "date-range",
+  "fields": [
+    { "id": "start", "label": "From", "field": "Globals::DateStart" },
+    { "id": "end", "label": "To", "field": "Globals::DateEnd" }
+  ]
+}
+```
+
+Form `select` options (optional key on that field):
+
+```
+{ "id": "status", "label": "Status", "type": "select", "field": "Customers::Status",
+  "options": ["Open", "Pending", "Closed"] }
+```
+
+### Build JSON and push
+
+```
+Set Variable [ $$FMWidget.decl ; Value: $decl ]
+Set Variable [ $widget ; Value: JSONGetElement ( $decl ; "widget" ) ]
+Set Variable [ $json ; Value: $decl ]
+Set Variable [ $fieldCount ; Value: ValueCount ( JSONListKeys ( $decl ; "fields" ) ) ]
+
+If [ $widget = "date-range" ]
+  Set Variable [ $n ; Value: 0 ]
+  Loop
+    Exit Loop If [ $n ≥ $fieldCount ]
+    Set Variable [ $id ; Value: JSONGetElement ( $decl ; "fields[" & $n & "].id" ) ]
+    Set Variable [ $fm ; Value: JSONGetElement ( $decl ; "fields[" & $n & "].field" ) ]
+    Set Variable [ $json ; Value: JSONSetElement ( $json ; $id ; GetField ( $fm ) ; JSONString ) ]
+    Set Variable [ $n ; Value: $n + 1 ]
+  End Loop
+
+Else If [ $widget = "form" ]
+  Set Variable [ $json ; Value: JSONSetElement ( $json ; "record.id" ; GetField ( $idField ) ; JSONString ) ]
+  Set Variable [ $n ; Value: 0 ]
+  Loop
+    Exit Loop If [ $n ≥ $fieldCount ]
+    Set Variable [ $id ; Value: JSONGetElement ( $decl ; "fields[" & $n & "].id" ) ]
+    Set Variable [ $fm ; Value: JSONGetElement ( $decl ; "fields[" & $n & "].field" ) ]
+    Set Variable [ $json ; Value: JSONSetElement ( $json ; "record." & $id ; GetField ( $fm ) ; JSONString ) ]
+    Set Variable [ $n ; Value: $n + 1 ]
+  End Loop
+
+Else
+  # grid, picker, kanban — found set on this layout
+  Set Variable [ $i ; Value: 0 ]
+  Go to Record/Request/Page [ First ]
+  Loop
+    Set Variable [ $path ; Value: If ( $widget = "kanban" ; "cards[" & $i & "]" ; "rows[" & $i & "]" ) ]
+    Set Variable [ $json ; Value: JSONSetElement ( $json ; $path & ".id" ; GetField ( $idField ) ; JSONString ) ]
+    Set Variable [ $n ; Value: 0 ]
+    Loop
+      Exit Loop If [ $n ≥ $fieldCount ]
+      Set Variable [ $id ; Value: JSONGetElement ( $decl ; "fields[" & $n & "].id" ) ]
+      Set Variable [ $fm ; Value: JSONGetElement ( $decl ; "fields[" & $n & "].field" ) ]
+      Set Variable [ $json ; Value: JSONSetElement ( $json ; $path & "." & $id ; GetField ( $fm ) ; JSONString ) ]
+      Set Variable [ $n ; Value: $n + 1 ]
+    End Loop
+    Set Variable [ $i ; Value: $i + 1 ]
+    Go to Record/Request/Page [ Next ; Exit after last: On ]
+  End Loop
+End If
 
 Pause/Resume Script [ Duration (seconds): .25 ]
 Perform JavaScript in Web Viewer [ Object Name: "FMWidget" ;
   Function Name: "FMWidget.setData" ; Parameters: $json ]
 ```
 
-OnLayoutEnter or a Refresh button → `FMGrid_Load`.
+If a dotted Function Name is rejected, use `FMWidget_setData`.
 
-Related records: **Go to Related Record** [ Show only related ] then the same loop.
+Wire **OnLayoutEnter** (and OnRecordLoad if the widget is `form`) → `FMWidget_Load`. Optional Refresh button → the same script.
 
-### 3. Select (`FMGrid_OnSelect`)
+---
+
+## 3. Script: `FMWidget_OnEvent` (optional)
+
+One callback for the whole package. The widget calls `FileMaker.PerformScript ( "FMWidget_OnEvent" ; parameter )`. Switch on `action`.
+
+```
+Set Variable [ $p ; Value: Get ( ScriptParameter ) ]
+Set Variable [ $action ; Value: JSONGetElement ( $p ; "action" ) ]
+Set Variable [ $decl ; Value: $$FMWidget.decl ]
+Set Variable [ $idField ; Value: Get ( LayoutTableName ) & "::CustomerID" ]
+
+If [ $action = "select" ]
+  # grid: row.id   picker: ids[0]
+  Set Variable [ $id ; Value: JSONGetElement ( $p ; "ids[0]" ) ]
+  If [ $id = "" ]
+    Set Variable [ $id ; Value: JSONGetElement ( $p ; "row.id" ) ]
+  End If
+  Enter Find Mode [ Pause: Off ]
+  Set Field By Name [ $idField ; $id ]
+  Perform Find []
+
+Else If [ $action = "submit" ]
+  Set Variable [ $n ; Value: 0 ]
+  Set Variable [ $fieldCount ; Value: ValueCount ( JSONListKeys ( $decl ; "fields" ) ) ]
+  Loop
+    Exit Loop If [ $n ≥ $fieldCount ]
+    Set Variable [ $id ; Value: JSONGetElement ( $decl ; "fields[" & $n & "].id" ) ]
+    Set Variable [ $fm ; Value: JSONGetElement ( $decl ; "fields[" & $n & "].field" ) ]
+    Set Field By Name [ $fm ; JSONGetElement ( $p ; "record." & $id ) ]
+    Set Variable [ $n ; Value: $n + 1 ]
+  End Loop
+
+Else If [ $action = "move" ]
+  Set Variable [ $id ; Value: JSONGetElement ( $p ; "id" ) ]
+  Set Variable [ $to ; Value: JSONGetElement ( $p ; "to" ) ]
+  Enter Find Mode [ Pause: Off ]
+  Set Field By Name [ $idField ; $id ]
+  Perform Find []
+  Set Variable [ $n ; Value: 0 ]
+  Set Variable [ $fieldCount ; Value: ValueCount ( JSONListKeys ( $decl ; "fields" ) ) ]
+  Loop
+    Exit Loop If [ $n ≥ $fieldCount ]
+    If [ JSONGetElement ( $decl ; "fields[" & $n & "].id" ) = "column" ]
+      Set Field By Name [ JSONGetElement ( $decl ; "fields[" & $n & "].field" ) ; $to ]
+    End If
+    Set Variable [ $n ; Value: $n + 1 ]
+  End Loop
+
+Else If [ $action = "apply" ]
+  Set Variable [ $n ; Value: 0 ]
+  Set Variable [ $fieldCount ; Value: ValueCount ( JSONListKeys ( $decl ; "fields" ) ) ]
+  Loop
+    Exit Loop If [ $n ≥ $fieldCount ]
+    Set Variable [ $id ; Value: JSONGetElement ( $decl ; "fields[" & $n & "].id" ) ]
+    Set Variable [ $fm ; Value: JSONGetElement ( $decl ; "fields[" & $n & "].field" ) ]
+    Set Field By Name [ $fm ; JSONGetElement ( $p ; $id ) ]
+    Set Variable [ $n ; Value: $n + 1 ]
+  End Loop
+End If
+```
+
+Payload shapes (all include `"widget"`):
 
 ```json
 { "action": "select", "widget": "grid", "row": { "id": "1", "name": "Acme" } }
-```
-
-```
-Set Variable [ $param ; Value: Get ( ScriptParameter ) ]
-Set Variable [ $id ; Value: JSONGetElement ( $param ; "row.id" ) ]
-Enter Find Mode [ Pause: Off ]
-Set Field By Name [ "Customers::CustomerID" ; $id ]
-Perform Find []
-```
-
-Or: `Set Field [ Customers::SelectedID ; JSONGetElement ( $param ; "row.id" ) ]`.
-
----
-
-## Form / record editor
-
-Schema-driven fields. Load one record. Submit sends the record JSON.
-
-### 1. Web Viewer
-
-`?widget=form`. Object name `FMWidget`. Allow JavaScript to perform FileMaker scripts.
-
-### 2. Field map + Load (`FMForm_Load`) — current record
-
-| Field id | FileMaker field |
-| --- | --- |
-| `id` | `Customers::CustomerID` |
-| `name` | `Customers::CompanyName` |
-| `status` | `Customers::Status` |
-| `city` | `Customers::City` |
-| `notes` | `Customers::Notes` |
-
-```
-Set Variable [ $json ; Value:
-JSONSetElement ( "{}" ;
-  [ "widget" ; "form" ; JSONString ] ;
-  [ "fields[0].id" ; "name" ; JSONString ] ;
-  [ "fields[0].label" ; "Name" ; JSONString ] ;
-  [ "fields[0].type" ; "text" ; JSONString ] ;
-  [ "fields[1].id" ; "status" ; JSONString ] ;
-  [ "fields[1].label" ; "Status" ; JSONString ] ;
-  [ "fields[1].type" ; "select" ; JSONString ] ;
-  [ "fields[1].options[0]" ; "Open" ; JSONString ] ;
-  [ "fields[1].options[1]" ; "Pending" ; JSONString ] ;
-  [ "fields[1].options[2]" ; "Closed" ; JSONString ] ;
-  [ "fields[2].id" ; "city" ; JSONString ] ;
-  [ "fields[2].label" ; "City" ; JSONString ] ;
-  [ "fields[2].type" ; "text" ; JSONString ] ;
-  [ "fields[3].id" ; "notes" ; JSONString ] ;
-  [ "fields[3].label" ; "Notes" ; JSONString ] ;
-  [ "fields[3].type" ; "textarea" ; JSONString ] ;
-  [ "record.id" ; Customers::CustomerID ; JSONString ] ;
-  [ "record.name" ; Customers::CompanyName ; JSONString ] ;
-  [ "record.status" ; Customers::Status ; JSONString ] ;
-  [ "record.city" ; Customers::City ; JSONString ] ;
-  [ "record.notes" ; Customers::Notes ; JSONString ]
-) ]
-
-Pause/Resume Script [ Duration (seconds): .25 ]
-Perform JavaScript in Web Viewer [ Object Name: "FMWidget" ;
-  Function Name: "FMWidget.setData" ; Parameters: $json ]
-```
-
-OnRecordLoad → `FMForm_Load`.
-
-### 3. Submit (`FMForm_OnSubmit`)
-
-```json
-{ "action": "submit", "widget": "form", "record": { "id": "1", "name": "Acme", "status": "Open" } }
-```
-
-```
-Set Variable [ $param ; Value: Get ( ScriptParameter ) ]
-Set Field [ Customers::CompanyName ; JSONGetElement ( $param ; "record.name" ) ]
-Set Field [ Customers::Status ; JSONGetElement ( $param ; "record.status" ) ]
-Set Field [ Customers::City ; JSONGetElement ( $param ; "record.city" ) ]
-Set Field [ Customers::Notes ; JSONGetElement ( $param ; "record.notes" ) ]
-```
-
----
-
-## Record picker
-
-Searchable list. Click one row to pick. Set `"multiple": true` to toggle several rows, then **Use N**.
-
-### 1. Web Viewer
-
-`?widget=picker`. Object name `FMWidget`. Allow JavaScript to perform FileMaker scripts.
-
-### 2. Field map + Load (`FMPicker_Load`)
-
-Same map as the grid (`name` → `Customers::CompanyName`). Found-set loop:
-
-```
-Set Variable [ $json ; Value:
-JSONSetElement ( "{}" ;
-  [ "widget" ; "picker" ; JSONString ] ;
-  [ "multiple" ; False ; JSONBoolean ] ;
-  [ "columns[0].id" ; "name" ; JSONString ] ;
-  [ "columns[0].label" ; "Name" ; JSONString ] ;
-  [ "columns[1].id" ; "city" ; JSONString ] ;
-  [ "columns[1].label" ; "City" ; JSONString ]
-) ]
-# …same found-set Loop as the grid, writing rows[i].id / .name / .city
-Pause/Resume Script [ Duration (seconds): .25 ]
-Perform JavaScript in Web Viewer [ Object Name: "FMWidget" ;
-  Function Name: "FMWidget.setData" ; Parameters: $json ]
-```
-
-### 3. Select (`FMPicker_OnSelect`)
-
-```json
-{ "action": "select", "widget": "picker", "ids": ["1"], "rows": [{ "id": "1", "name": "Acme" }] }
-```
-
-```
-Set Variable [ $param ; Value: Get ( ScriptParameter ) ]
-Set Variable [ $id ; Value: JSONGetElement ( $param ; "ids[0]" ) ]
-Set Field [ Invoices::CustomerID ; $id ]
-```
-
----
-
-## Kanban
-
-Columns + cards. Drag a card, or click a card then click another column. No backend — FileMaker owns the write.
-
-### 1. Web Viewer
-
-`?widget=kanban`. Object name `FMWidget`. Allow JavaScript to perform FileMaker scripts.
-
-### 2. Field map + Load (`FMKanban_Load`)
-
-| Card key | FileMaker field |
-| --- | --- |
-| `id` | `Tasks::TaskID` |
-| `title` | `Tasks::Title` |
-| `column` | `Tasks::Status` (`todo` / `doing` / `done`) |
-| `subtitle` | `Tasks::Owner` |
-
-```
-Set Variable [ $json ; Value:
-JSONSetElement ( "{}" ;
-  [ "widget" ; "kanban" ; JSONString ] ;
-  [ "columns[0].id" ; "todo" ; JSONString ] ;
-  [ "columns[0].label" ; "To do" ; JSONString ] ;
-  [ "columns[1].id" ; "doing" ; JSONString ] ;
-  [ "columns[1].label" ; "Doing" ; JSONString ] ;
-  [ "columns[2].id" ; "done" ; JSONString ] ;
-  [ "columns[2].label" ; "Done" ; JSONString ]
-) ]
-
-Set Variable [ $i ; Value: 0 ]
-Go to Record/Request/Page [ First ]
-Loop
-  Set Variable [ $json ; Value:
-JSONSetElement ( $json ;
-  [ "cards[" & $i & "].id" ; Tasks::TaskID ; JSONString ] ;
-  [ "cards[" & $i & "].title" ; Tasks::Title ; JSONString ] ;
-  [ "cards[" & $i & "].column" ; Tasks::Status ; JSONString ] ;
-  [ "cards[" & $i & "].subtitle" ; Tasks::Owner ; JSONString ]
-) ]
-  Set Variable [ $i ; Value: $i + 1 ]
-  Go to Record/Request/Page [ Next ; Exit after last: On ]
-End Loop
-
-Pause/Resume Script [ Duration (seconds): .25 ]
-Perform JavaScript in Web Viewer [ Object Name: "FMWidget" ;
-  Function Name: "FMWidget.setData" ; Parameters: $json ]
-```
-
-Map `Tasks::Status` values to the column ids (`todo` / `doing` / `done`), or change the column ids to match your value list.
-
-### 3. Move (`FMKanban_OnMove`)
-
-```json
+{ "action": "select", "widget": "picker", "ids": ["1"], "rows": [{ "id": "1" }] }
+{ "action": "submit", "widget": "form", "record": { "id": "1", "name": "Acme" } }
 { "action": "move", "widget": "kanban", "id": "1", "from": "todo", "to": "doing" }
-```
-
-```
-Set Variable [ $param ; Value: Get ( ScriptParameter ) ]
-Set Variable [ $id ; Value: JSONGetElement ( $param ; "id" ) ]
-Set Variable [ $to ; Value: JSONGetElement ( $param ; "to" ) ]
-Enter Find Mode [ Pause: Off ]
-Set Field By Name [ "Tasks::TaskID" ; $id ]
-Perform Find []
-Set Field [ Tasks::Status ; $to ]
-```
-
----
-
-## Date range
-
-From / to, then Apply.
-
-### 1. Web Viewer
-
-`?widget=date-range`. Object name `FMWidget`. Allow JavaScript to perform FileMaker scripts.
-
-### 2. Field map + Load (`FMDateRange_Load`)
-
-| JSON key | FileMaker field |
-| --- | --- |
-| `start` | `Globals::DateStart` |
-| `end` | `Globals::DateEnd` |
-
-```
-Set Variable [ $json ; Value:
-JSONSetElement ( "{}" ;
-  [ "widget" ; "date-range" ; JSONString ] ;
-  [ "start" ; Globals::DateStart ; JSONString ] ;
-  [ "end" ; Globals::DateEnd ; JSONString ]
-) ]
-Pause/Resume Script [ Duration (seconds): .25 ]
-Perform JavaScript in Web Viewer [ Object Name: "FMWidget" ;
-  Function Name: "FMWidget.setData" ; Parameters: $json ]
-```
-
-Aliases `from` / `to` are also accepted.
-
-### 3. Apply (`FMDateRange_OnApply`)
-
-```json
 { "action": "apply", "widget": "date-range", "start": "2026-08-01", "end": "2026-08-31" }
 ```
 
-```
-Set Variable [ $param ; Value: Get ( ScriptParameter ) ]
-Set Field [ Globals::DateStart ; JSONGetElement ( $param ; "start" ) ]
-Set Field [ Globals::DateEnd ; JSONGetElement ( $param ; "end" ) ]
-# then constrain the found set, e.g. Enter Find Mode + those dates
-```
+Override the script name only if you must: `?script=YourScript` or JSON `scriptName`.
 
 ---
 
-## JSON samples
+## What FileMaker can call
 
-- Grid: `filemaker/sample-data.json`
-- Form / picker / kanban / date-range: `filemaker/samples/`
+**Perform JavaScript in Web Viewer** — Object Name `FMWidget`:
+
+| Function Name | Parameter |
+| --- | --- |
+| `FMWidget.setData` | JSON from `FMWidget_Load` |
+| `FMWidget.clear` | — |
+| `FMWidget.getSelection` | JS-only (FileMaker ignores the return; use `FMWidget_OnEvent`) |
+
+Aliases: `FMWidget_setData`, `FMWidget_clear`, `FMGrid.setData`.
+
+`PerformScriptWithOption` `option`: `0` Continue, `1` Halt, `2` Exit, `3` Resume, `4` Pause, `5` Suspend and Resume.
+
+---
+
+## Sample files
+
+- Declaration-only: `filemaker/declaration.json`
+- After the load script has filled data: `filemaker/sample-data.json` (grid) and `filemaker/samples/`

@@ -1,34 +1,46 @@
 # FM Widgets
 
-Paid FileMaker ERP component library. You already have these files after purchase.
+One paid FileMaker package: all widgets, one install. You already have these files after purchase.
 
-This repository is private product source, not a public distribution channel. Do not treat a git clone as how customers get the widgets.
+This repository is private product source, not a public dump. Customers get the files after purchase — a git clone is not the distribution path.
 
-The library is web-viewer UI: Vite + Tailwind + [shadcn/ui](https://ui.shadcn.com). Point a web viewer on a layout you already have at one built HTML file. It is not a new FileMaker / ERP solution.
+The package is web-viewer UI (Vite + Tailwind + [shadcn/ui](https://ui.shadcn.com)) for a layout you already have. It is not a new FileMaker / ERP solution and not five separate SKUs.
 
 **This release is the JavaScript add-on.** An unlocked demo `.fmp12` is a later optional import (needs FileMaker Pro on Mac or Windows). First run is copy-paste into *your* file.
 
-## Widgets
+## First run (your existing layout)
 
-One `dist/index.html`. Choose the widget with `?widget=`.
+You are already on a layout. That layout’s table occurrence is the context. No extra relationships.
 
-| Widget | URL | What it does | Script payload |
-| --- | --- | --- | --- |
-| **grid** (default) | `index.html` or `?widget=grid` | Sortable/filterable table, click a row | `{ action: "select", widget: "grid", row }` |
-| **form** | `?widget=form` | Schema-driven record editor, submit | `{ action: "submit", widget: "form", record }` |
-| **picker** | `?widget=picker` | Searchable list, pick one (or few) | `{ action: "select", widget: "picker", ids, rows }` |
-| **kanban** | `?widget=kanban` | Columns + cards, drag or click-move | `{ action: "move", widget: "kanban", id, from, to }` |
-| **date-range** | `?widget=date-range` | From / to + Apply | `{ action: "apply", widget: "date-range", start, end }` |
+1. **One Web Viewer** — name `FMWidget`. Point it at `dist/index.html`. Check **Allow JavaScript to perform FileMaker scripts**.
+2. **One script** `FMWidget_Load` — declare `widget` + field names on that context, loop the found set / current record with `GetField`, then `FMWidget.setData`.
+3. **Optional one callback** `FMWidget_OnEvent` — switch on `action` (`select` / `submit` / `move` / `apply`). Not one script per widget.
 
-## First run (your existing file)
+Declaration (edit `widget` and the field list):
 
-Same three steps for every widget. No new tables, no new file, no solution import.
+```json
+{
+  "widget": "grid",
+  "fields": [
+    { "id": "name", "label": "Name", "field": "Customers::CompanyName" },
+    { "id": "status", "label": "Status", "field": "Customers::Status" }
+  ]
+}
+```
 
-1. **Web Viewer** on a layout you already use. Point it at `dist/index.html` plus `?widget=…`. Object name: `FMWidget`. Check **Allow JavaScript to perform FileMaker scripts**.
-2. **Load script** — map your fields, build JSON, `Perform JavaScript in Web Viewer` → `FMWidget.setData`.
-3. **Callback script** (optional) — reads `Get(ScriptParameter)` and finds / sets fields.
+Change `"widget"` to `form` | `picker` | `kanban` | `date-range`. Same script. Copy-paste steps: [`filemaker/DROP-IN.md`](filemaker/DROP-IN.md).
 
-Copy-paste steps and field-map examples: [`filemaker/DROP-IN.md`](filemaker/DROP-IN.md) (one short section per widget).
+## What’s in the package
+
+| Widget | What it does | `action` in `FMWidget_OnEvent` |
+| --- | --- | --- |
+| **grid** | Sort / filter table, click a row | `select` + `row` |
+| **form** | Schema-driven record editor, submit | `submit` + `record` |
+| **picker** | Searchable list, pick one (or few) | `select` + `ids` / `rows` |
+| **kanban** | Columns + cards, drag or click-move | `move` + `id`, `from`, `to` |
+| **date-range** | From / to + Apply | `apply` + `start`, `end` |
+
+The load script’s `"widget"` value picks which UI `setData` shows. You do not install five products.
 
 ## Preview (Node 20+)
 
@@ -39,32 +51,19 @@ npm install
 npm run dev
 ```
 
-Browser demo seeds sample data for each widget. A tab bar switches Grid / Form / Picker / Kanban / Dates. Or open:
-
-- http://localhost:5173/
-- http://localhost:5173/?widget=form
-- http://localhost:5173/?widget=picker
-- http://localhost:5173/?widget=kanban
-- http://localhost:5173/?widget=date-range
+Browser demo seeds sample data. A tab bar switches widgets (or `?widget=form` / `picker` / `kanban` / `date-range`).
 
 ```bash
 npm run build
 ```
 
-Writes a single-file `dist/index.html` (`base: './'`). Host that file or open it locally. The same `?widget=` query works on the built file.
+Writes a single-file `dist/index.html` (`base: './'`). Host that file or open it locally.
 
 ## FileMaker bridge
 
-Shared object: `window.FMWidget` (widget id is `FMWidget.widget`).
+`window.FMWidget` — `setData(json)`, `getSelection()`, `clear()`, `configure({ scriptName, widget })`, plus `FMWidget.widget`.
 
-| Direction | API |
-| --- | --- |
-| JS → FM | `FileMaker.PerformScript` / `PerformScriptWithOption` (feature-detect; no-op when missing) |
-| FM → JS | `FMWidget.setData(json)`, `getSelection()`, `clear()`, `configure({ scriptName, widget })` |
+JS → FM: `FileMaker.PerformScript("FMWidget_OnEvent", parameter)` (feature-detect; no-op outside FileMaker).  
+Aliases: `FMWidget_setData` / `FMGrid_*`.
 
-Aliases: `FMWidget_setData` / `FMWidget_getSelection` / `FMWidget_clear`.  
-`window.FMGrid` and `FMGrid_*` still point at the same API.
-
-Default callback script names: `FMGrid_OnSelect`, `FMForm_OnSubmit`, `FMPicker_OnSelect`, `FMKanban_OnMove`, `FMDateRange_OnApply`. Override with `?script=` or JSON `scriptName`.
-
-No payments, license keys, catalog site, cell-level grid editing, or analytics.
+No payments, license keys, catalog site, or analytics.

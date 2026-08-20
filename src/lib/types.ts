@@ -3,6 +3,7 @@ export type WidgetId = "grid" | "form" | "picker" | "kanban" | "date-range"
 export type GridColumn = {
   id: string
   label: string
+  field?: string
 }
 
 export type GridRow = {
@@ -22,6 +23,7 @@ export type FormField = {
   id: string
   label: string
   type: FormFieldType
+  field?: string
   options?: string[]
 }
 

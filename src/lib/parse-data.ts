@@ -77,7 +77,7 @@ export function parseGridPayload(input: unknown): GridPayload {
   if (!root) throw new Error("Grid JSON must be an object with columns and rows.")
   const rows = (Array.isArray(root.rows) ? root.rows : []).map(normalizeRow)
   return {
-    columns: normalizeColumns(root.columns, rows),
+    columns: normalizeColumns(root.columns ?? root.fields, rows),
     rows,
     scriptName: scriptNameOf(root),
   }
@@ -106,6 +106,7 @@ export function parseFormPayload(input: unknown): FormPayload {
       id,
       label: String(record?.label ?? id),
       type,
+      field: record?.field == null ? undefined : String(record.field),
       options,
     }
   })
@@ -133,7 +134,7 @@ export function parseKanbanPayload(input: unknown): KanbanPayload {
   const root = asRecord(parsed)
   if (!root) throw new Error("Kanban JSON must be an object with columns and cards.")
 
-  const columns: KanbanColumn[] = (Array.isArray(root.columns) ? root.columns : []).map(
+  const declaredColumns: KanbanColumn[] = (Array.isArray(root.columns) ? root.columns : []).map(
     (column, index) => {
       if (typeof column === "string") return { id: column, label: column }
       const record = asRecord(column)
@@ -144,7 +145,7 @@ export function parseKanbanPayload(input: unknown): KanbanPayload {
 
   const cards: KanbanCard[] = (Array.isArray(root.cards) ? root.cards : []).map((card, index) => {
     const record = asRecord(card) ?? {}
-    const column = String(record.column ?? record.status ?? columns[0]?.id ?? "")
+    const column = String(record.column ?? record.status ?? declaredColumns[0]?.id ?? "")
     return {
       id: record.id == null ? String(index + 1) : String(record.id),
       title: String(record.title ?? record.name ?? record.id ?? `Card ${index + 1}`),
@@ -153,6 +154,12 @@ export function parseKanbanPayload(input: unknown): KanbanPayload {
     }
   })
 
+  const inferred = [...new Set(cards.map((card) => card.column).filter(Boolean))].map((id) => ({
+    id,
+    label: id,
+  }))
+  const columns = declaredColumns.length > 0 ? declaredColumns : inferred
+
   return { columns, cards, scriptName: scriptNameOf(root) }
 }
 
@@ -160,9 +167,10 @@ export function parseDateRangePayload(input: unknown): DateRangePayload {
   const parsed = typeof input === "string" ? JSON.parse(input) : input
   const root = asRecord(parsed)
   if (!root) throw new Error("Date-range JSON must be an object with start and end.")
+  const record = asRecord(root.record)
   return {
-    start: String(root.start ?? root.from ?? ""),
-    end: String(root.end ?? root.to ?? ""),
+    start: String(root.start ?? root.from ?? record?.start ?? ""),
+    end: String(root.end ?? root.to ?? record?.end ?? ""),
     scriptName: scriptNameOf(root),
   }
 }
